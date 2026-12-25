@@ -1,0 +1,381 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>コンデンサーの充電｜水流モデル</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#17334b;background:#f1f6fa;font:14px system-ui,sans-serif;font-variant-numeric:tabular-nums}header,nav,label,footer{display:flex;align-items:center;gap:8px}header{padding:14px 22px;justify-content:space-between;background:white;border-bottom:1px solid #dae5ed}h1{font-size:18px;margin:0}button{background:white;border:1px solid #ccdce6;border-radius:9px;padding:8px 13px;color:inherit;cursor:pointer;font:inherit;font-weight:600}button:hover{background:#edf6fb}button.on,#pause{background:#10658a;color:white;border-color:#10658a}main{display:grid;grid-template-columns:minmax(0,1fr) 252px;height:calc(100dvh - 69px)}section{position:relative;min-height:0;background:radial-gradient(ellipse at 47% 38%,#ffffff 0%,#f0f5fa 55%,#dae4ee 100%);overflow:hidden}canvas{width:100%;height:100%;touch-action:none;cursor:grab;display:block}canvas:active{cursor:grabbing}aside{background:#fff;border-left:1px solid #dbe6ed;padding:22px;overflow:auto}label{font-size:16px;font-weight:650}output{margin-left:auto;color:#153b53}input{width:100%;margin:9px 0 0;accent-color:#168bb6;cursor:pointer}.field{margin-bottom:18px}.field:not(:first-child) input{accent-color:#dc8426}hr{border:none;border-top:1px solid #e0e9ef;margin:18px 0}aside button{flex:1}article{padding:14px;background:#edf7fb;border-radius:12px;margin-bottom:18px;color:#146080}strong{display:block;font-size:23px;margin-top:5px}small{font-size:13px}footer{position:absolute;left:18px;bottom:16px}footer button{font-size:13px}#reset{flex:0 0 auto} 
+@media(max-width:780px){main{display:flex;flex-direction:column;height:auto}header{padding:10px;flex-wrap:wrap}h1{font-size:15px}button{font-size:12px;padding:7px}section{height:57dvh;min-height:305px}aside{padding:12px}#fields{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 24px}.field{margin:0}hr{display:none}article{margin:12px 0;padding:9px}strong{display:inline;margin:0 10px;font-size:17px}footer{bottom:6px;left:8px}label{font-size:14px}}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}header{flex-wrap:wrap;gap:8px}main{flex:1;min-height:0;grid-template-columns:1fr}main.open{grid-template-columns:minmax(0,1fr) 240px}section{min-width:0;flex:1;height:auto;min-height:0}#modes{background:#edf3f7;border-radius:11px;padding:3px;gap:2px}#modes button{border:0;background:transparent}#modes button.on{background:#10658a;color:white}button:disabled{opacity:.45;cursor:default}#pause{min-width:82px}aside{max-height:100%}label{font-size:18px}input{display:block}h1{white-space:nowrap}
+@media(max-width:780px){header{padding:8px}h1{width:100%;text-align:center}nav{gap:4px}aside{max-height:44dvh}aside nav{margin-top:15px}#pause{min-width:0}#modes{margin:auto}header nav{margin:auto}footer{gap:4px}}
+#flow{background:#edf3f7;border-radius:11px;padding:3px;gap:2px}#flow button{display:flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;padding:7px 12px}#flow button::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--dot)}#current{--dot:#e11e2a}#electron{--dot:#1262ee}#flow button[aria-pressed=true]{background:white;border-color:var(--dot);box-shadow:0 1px 3px #2341}#flow button:hover{background:white}
+@media(max-width:1080px){header{justify-content:center}h1{width:100%;text-align:center}}
+main{grid-template-columns:minmax(0,1fr) clamp(330px,34vw,620px);grid-template-rows:minmax(0,1fr)}
+#panel{display:flex;flex-direction:column;justify-content:center;gap:clamp(14px,4vh,42px);padding:24px;min-height:0}
+h2{margin:0;font-size:17px}#panel p{margin:0;color:#537084;font-size:13px}
+#chart{width:100%;display:block;touch-action:none;cursor:ew-resize;overflow:visible}
+#panel nav{justify-content:space-between}
+#state{color:#10658a;font-weight:bold;background:#e9f5fb;border-radius:20px;padding:6px 12px}
+#power{font-size:15px;min-width:146px;display:flex;align-items:center;justify-content:center;gap:10px;color:white;background:#0c6684;border:0;padding:10px 14px}
+#power i{display:inline-block;width:34px;height:19px;border-radius:11px;background:#ffffff61;position:relative}
+#power i:before{content:'';width:13px;height:13px;position:absolute;top:3px;left:3px;border-radius:50%;background:white}
+#power[aria-pressed=true] i{background:#41c7af}
+#power[aria-pressed=true] i:before{left:18px}
+#pause{background:white;color:#194761;border:1px solid #c7d9e4}
+#resistor{width:100%;background:#eef4f8;border-radius:12px;padding:14px 16px}
+#resistor label{font-size:15px}#resistor output{font-weight:700;color:#105d81}
+#resistance{accent-color:#c57812;margin:12px 0 5px}
+#resistor .limits{display:flex;justify-content:space-between;color:#547085;font-size:12px}
+@media(max-width:560px),(max-height:520px){#resistor{padding:4px 10px}#resistor .limits{display:none}#resistance{margin:3px 0}#resistor label{font-size:13px}}
+section{position:relative}footer{flex-wrap:wrap}
+@media(max-width:950px){main{display:flex;flex-direction:column}section{flex:1}#panel{border:0;border-top:1px solid #dae5ed;display:grid;grid-template-columns:1.4fr 1fr;align-items:center;padding:10px 16px;gap:12px;height:34dvh;max-height:none}#panel>nav{display:none}#chart{height:27dvh}header{padding:7px}header h1{display:none}footer button{font-size:11px;padding:6px}#power{font-size:13px;padding:7px;min-width:0}}
+@media(max-width:560px){#panel{grid-template-columns:1fr;display:flex;gap:6px;padding:6px;height:39dvh}#panel>div{width:100%}#chart{height:24dvh}header nav{margin:0}#modes{margin:0}#flow button{padding:5px}footer{bottom:4px}}
+@media(max-height:520px) and (min-width:650px){main{display:grid;grid-template-columns:60% 40%}#panel{display:flex;height:100%;max-height:100%;padding:8px;gap:4px}#panel>nav{display:none}#panel>div{width:100%}#chart{height:40dvh}footer{bottom:4px}}
+</style>
+<header><h1>コンデンサーの充電</h1><nav id="modes"><button id="water" class="on">水流モデル</button><button id="both">重ねて表示</button><button id="diagram">回路図</button></nav><nav id="flow" aria-label="粒の表示"><button id="current" aria-pressed="true">電流</button><button id="electron" aria-pressed="false">電子</button></nav><nav><button id="power" aria-pressed="false"><i></i><span id="powerText">スイッチ OFF</span></button><button id="pause">Ⅱ 一時停止</button><button id="reset">リセット</button></nav></header>
+<main><section><canvas></canvas><footer><button id="home">視点を戻す</button><button id="side">正面</button><button id="topview">真上</button><button id="minus">−</button><button id="plus">＋</button></footer></section>
+<aside id="panel"><nav><h2>電気量と時間</h2><span id="state">充電前</span></nav>
+<div><svg id="chart" viewBox="0 0 400 282" role="img" aria-label="コンデンサーの電気量と充電時間">
+<g stroke="#dce6ec" stroke-width="1"><path d="M52 93H377M52 143H377M52 193H377M88 43V243M124 43V243M160 43V243M196 43V243M232 43V243M268 43V243M304 43V243M340 43V243M376 43V243"/></g>
+<path d="M52 43H377" fill="none" stroke="#72899c" stroke-width="1.5" stroke-dasharray="4 5"/>
+<path id="area" fill="#d8edf7" opacity=".72"/>
+<path d="M52 15V243H386" fill="none" stroke="#203c50" stroke-width="2.3"/>
+<path d="M52 8L47 22L52 19L57 22Z M393 243L379 238L382 243L379 248Z" fill="#203c50"/>
+<g fill="#203c50" font-family="Georgia,serif" font-style="italic" font-size="24"><text x="24" y="19">q</text><text x="15" y="50">q<tspan baseline-shift="sub" font-size="16">f</tspan></text><text x="382" y="225">t</text></g>
+<g text-anchor="middle" fill="#38586e" font-size="14"><text x="52" y="266">0</text><text x="88" y="266">2</text><text x="124" y="266">4</text><text x="160" y="266">6</text><text x="196" y="266">8</text><text x="232" y="266">10</text><text x="268" y="266">12</text><text x="304" y="266">14</text><text x="340" y="266">16</text><text x="376" y="266">18 s</text></g>
+<path id="curve" stroke="#66869a" stroke-width="3" fill="none"/>
+<path id="progress" stroke="#075d80" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path id="cursor" stroke="#dc2944" fill="none" stroke-width="2.6" stroke-dasharray="6 5"/>
+<circle id="point" r="6.4" fill="#e02940" stroke="white" stroke-width="2"/>
+</svg>
+</div>
+<div id="resistor"><label for="resistance">抵抗 R</label>
+<input type="range" id="resistance" min="0" max="100" step="1" value="50">
+<div class="limits"><span>小</span><span>大</span></div></div>
+</aside></main>
+<script>
+const $=s=>document.getElementById(s),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d');
+let electrons=false,paused=false,switchOn=false,elapsed=0,mode='water',lift=1,under=0;
+let yaw=.23,pitch=.78,zoom=1,paths=[],nodes=[],tags=[],phase=0,charge=0,arm,terminal,plates,hit=[];
+let closing=false,travel=0;
+const closeDuration=1.6;
+const end=18,V=178;
+let finish=10,tau=finish/6;
+const ratio=t=>-Math.expm1(-t/tau);
+function solve(){
+revision++;
+let q=charge=ratio(elapsed),low=V*q,high=switchOn?V:low;
+const theta=.68*(1-travel*travel*(2-travel));
+let a=[-315,95,V],b=[-315,-35,high],tip=switchOn?b:[a[0]-130*Math.sin(theta),a[1]-130*Math.cos(theta),V],left=[145,-180,low],right=[195,-180,0];
+arm=[a,tip];terminal=b;plates=[left,right];
+nodes=[a,b,[-10,-180,low]];paths=[];let length=0;
+function add(p,q,type=-1){
+ let l=Math.hypot(...p.map((x,i)=>x-q[i])),span=Math.hypot(q[0]-p[0],q[1]-p[1]);
+ paths.push({p,q,type,l,span,start:length});length+=span;
+}
+let n=[14,240,0],pos=[-14,240,V],u=[-315,240,V],top=[-315,-180,high],r=[-221,-180,high],s=[-65,-180,low];
+add(right,[315,-180,0]);add([315,-180,0],[315,240,0]);add([315,240,0],n);add(n,pos,0);add(pos,u);add(u,a);add(a,tip,-2);add(b,top);add(top,r);add(r,s,1);add(s,left);
+for(let p of plates)add([p[0]-6,p[1],p[2]],[p[0]+6,p[1],p[2]],2);
+tags=[[mix(r,s,.5),'R',28,-47,1],[nodes[2],'A',0,-36,1],[mix(n,pos,.5),'V',52,0,0],[mix(left,right,.5),'C',-56,80,1]];
+}
+function mix(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
+function line(a,b,w,color,cap='round'){ctx.beginPath();ctx.moveTo(...a.slice(0,2));ctx.lineTo(...b.slice(0,2));ctx.strokeStyle=color;ctx.lineWidth=w;ctx.lineCap=cap;ctx.stroke()}
+function dot(p,r,color){ctx.beginPath();ctx.arc(p[0],p[1],r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill()}
+// Orthographic surface renderer. Cache the shaded mesh and depth buffer between camera changes.
+let frame=null,revision=0;
+function makeSolid(proj,scale,W,H,detail){
+ const S=Math.min(detail,Math.sqrt(4400000/(W*H))), w=Math.ceil(W*S),h=Math.ceil(H*S),unit=scale*S;
+ const reuse=frame&&frame.w===w&&frame.h===h;
+ const layer=reuse?frame.layer:document.createElement('canvas');if(!reuse){layer.width=w;layer.height=h}
+ const g=layer.getContext('2d'),im=reuse?frame.im:g.createImageData(w,h),data=im.data,Z=reuse?frame.Z:new Float32Array(w*h);data.fill(0);Z.fill(-1e6);
+ // Record which segments own the front surface. A particle lives inside its own tube.
+ const owner=reuse?frame.owner:new Uint32Array(w*h);owner.fill(0);let mask=0;
+ const silver=[196,205,215,.82],nickel=[131,151,171,1.3],dark=[38,56,77,.66],brass=[223,142,52,1],ceramic=[255,178,60,.52],copper=[218,108,46,1.12],navy=[23,55,84,.56],ice=[222,236,245,.6];
+ const N=detail<=1?22:44;
+ function tri(a,b,c){
+ let ax=a[0],ay=a[1],bx=b[0]-ax,by=b[1]-ay,cx=c[0]-ax,cy=c[1]-ay,det=bx*cy-by*cx;
+ if(Math.abs(det)<1e-7)return;
+ let l=Math.max(0,Math.ceil(Math.min(ax,b[0],c[0]))),r=Math.min(w-1,Math.floor(Math.max(ax,b[0],c[0]))),t=Math.max(0,Math.ceil(Math.min(ay,b[1],c[1]))),bot=Math.min(h-1,Math.floor(Math.max(ay,b[1],c[1])));
+ let ux=cy/det,uy=-cx/det,vx=-by/det,vy=bx/det;
+ for(let y=t;y<=bot;y++){
+ let u=(l-ax)*ux+(y-ay)*uy,v=(l-ax)*vx+(y-ay)*vy;
+ for(let x=l,i=y*w+l;x<=r;x++,i++,u+=ux,v+=vx){
+ let s=1-u-v;if(u<-.000001||v<-.000001||s<-.000001)continue;
+ let z=s*a[2]+u*b[2]+v*c[2];if(z<=Z[i])continue;
+ Z[i]=z;owner[i]=mask;let k=i*4;
+ for(let j=0;j<3;j++)data[k+j]=s*a[j+3]+u*b[j+3]+v*c[j+3];data[k+3]=255;
+ }}}
+ function vert(x,y,z,nx,ny,nz,m,ao=1){
+ let key=-.43*nx-.76*ny+.48*nz,gloss=m[3],d=.48+.55*Math.max(0,key)+.14*nz+.09*Math.max(0,nx);
+ let strip=Math.exp(-Math.pow((key-.85)*12,2)),rim=Math.pow(1-Math.abs(nz),3);
+ let spec=gloss*(strip*88+Math.pow(Math.max(0,-.26*nx-.43*ny+.864*nz),46)*125+Math.exp(-Math.pow((key+.39)*16,2))*44)+rim*42;
+ return [x*S,y*S,z,(m[0]*d+spec)*ao,(m[1]*d+spec+rim*6)*ao,(m[2]*d+spec+rim*15)*ao]}
+ function lathe(a,b){
+ let dx=b[0]-a[0],dy=b[1]-a[1],dz=(b[2]-a[2])*scale,L=Math.hypot(dx,dy,dz)||1e-7;
+ dx/=L;dy/=L;dz/=L;let f=Math.hypot(dx,dy),ex=f?-dy/f:1,ey=f?dx/f:0;
+ const ring=[];for(let i=0;i<N;i++){let angle=2*Math.PI*i/N,c=Math.cos(angle),s=Math.sin(angle);ring.push([ex*c-ey*dz*s,ey*c+ex*dz*s,(dx*ey-dy*ex)*s])}
+ return function band(t1,t2,r1,r2,m,ao1=1,ao2=1){
+ let k=(t2-t1)*L,dr=(r1-r2)*scale,n=Math.hypot(k,dr)||1;k/=n;dr/=n;
+ let lastA,lastB;
+ for(let i=0;i<=N;i++){
+ let [x,y,z]=ring[i%N],nx=x*k+dx*dr,ny=y*k+dy*dr,nz=z*k+dz*dr;
+ function pt(t,r,ao){return vert(a[0]+dx*L*t+x*r*scale,a[1]+dy*L*t+y*r*scale,a[2]+dz*L*t/scale+z*r,nx,ny,nz,m,ao)}
+ let A=pt(t1,r1,ao1),B=pt(t2,r2,ao2);
+ if(i&&nz>-.31){tri(lastA,lastB,A);tri(lastB,B,A)}lastA=A;lastB=B;
+ }}}
+ function orb(p,r,m){
+ let [x,y,d]=proj(p),R=r*unit;
+ for(let j=Math.max(0,Math.ceil(y*S-R));j<=Math.min(h-1,y*S+R);j++)
+ for(let i=Math.max(0,Math.ceil(x*S-R));i<=Math.min(w-1,x*S+R);i++){
+ let nx=(i-x*S)/R,ny=(j-y*S)/R,q=1-nx*nx-ny*ny;if(q<0)continue;
+ let nz=Math.sqrt(q),z=d+r*nz,id=j*w+i;if(z<Z[id])continue;
+ let color=vert(0,0,0,nx,ny,nz,m);Z[id]=z;owner[id]=mask;
+ for(let k=0;k<3;k++)data[id*4+k]=color[3+k];data[id*4+3]=255}}
+ function resistor(o,a,b){
+ const norm=v=>{let length=Math.hypot(...v)||1;return v.map(x=>x/length)};
+ let center=mix(a,b,.5),axis=[(b[0]-a[0])/scale,(b[1]-a[1])/scale,b[2]-a[2]];
+ let side=proj([o.p[0]+(o.type===5?1:0),o.p[1]+(o.type===5?0:1),o.p[2]]);
+ let u=norm(axis),v=norm([(side[0]-a[0])/scale,(side[1]-a[1])/scale,side[2]-a[2]]);
+ let n=norm([u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]]);
+ let axes=[u,v,n],dims=[Math.hypot(...axis)/2,o.type===2?62:18,o.type===2?35:16];
+ for(let face=0;face<3;face++){
+ let sign=axes[face][2]>=0?1:-1,normal=axes[face].map(c=>c*sign);
+ let pts=[[1,1],[-1,1],[-1,-1],[1,-1]].map(([i,j])=>{
+ let offset=[0,0,0];offset[face]=sign;offset[(face+1)%3]=i;offset[(face+2)%3]=j;
+ let xyz=center.map((val,k)=>val+(k===2?1:scale)*axes.reduce((sum,vec,h)=>sum+vec[k]*dims[h]*offset[h],0));
+ return vert(...xyz,...normal,o.type===2?[118,166,193,.52]:ceramic,1+.035*i+.025*j)});
+ tri(pts[0],pts[1],pts[2]);tri(pts[2],pts[3],pts[0]);
+ }}
+ let joints=new Map;
+ for(let [index,o] of paths.entries()){
+ mask=1<<index;o.mask=mask;
+ let a=proj(o.p),b=proj(o.q);
+ if(o.type>0){resistor(o,a,b);continue}
+ let band=lathe(a,b);
+ if(o.type<0){
+ band(0,1,11,11,o.type===-2?brass:silver);
+ for(let pt of [o.p,o.q]){
+ let key=pt.join(),joint=joints.get(key)||{pt,bits:0};
+ joint.bits|=mask;joints.set(key,joint)
+ }
+ }else{
+ let profile=
+ [[0,0,dark],[0,20,nickel],[.024,23,silver],[.05,23,nickel],[.06,23,dark],[.68,23,navy],[.69,23.5,brass],[.72,23.5,copper],[.74,23,dark],[.92,23,copper],[.94,21,brass],[.94,14,dark],[.975,14,nickel],[1,12,silver],[1,0,nickel]];
+ for(let j=1;j<profile.length;j++){
+ let [t,r]=profile[j-1],[u,s,m]=profile[j];band(t,u,r,s,m)}
+ }
+ }
+ for(let joint of joints.values()){mask=joint.bits;orb(joint.pt,11,silver)}
+ 
+ g.putImageData(im,0,0);return {layer,Z,owner,w,h,S,im}
+}
+function solids(proj,scale,W,H,D){
+ let detail=(drag||lift<1||running()||(closing&&!paused))?1:Math.max(1.6,D);
+ let key=[revision,W,H,yaw,pitch,zoom,lift,detail].join();
+ if(!frame||frame.key!==key){frame=makeSolid(proj,scale,W,H,detail);frame.key=key}
+ let {layer,Z,owner,w,h,S}=frame;
+ ctx.drawImage(layer,0,0,w/S,h/S);
+ const visible=(p,margin,o)=>{
+ let x=Math.round(p[0]*S),y=Math.round(p[1]*S);
+ if(x<0||x>=w||y<0||y>=h)return false;
+ let i=y*w+x;
+ return (owner[i]&o.mask)!==0 || Z[i]<p[2]+margin;
+ };
+ for(let o of paths){
+ if(o.type!==0||electrons)continue;
+ let a=proj(o.p),b=proj(o.q),last=null;
+ if(Math.hypot(a[0]-b[0],a[1]-b[1])<14*scale)continue;
+ let steps=Math.ceil(o.l/4);
+ for(let i=0;i<=steps;i++){
+ let p=mix(a,b,i/steps);
+ if(!visible(p,32,o)){last=null;continue}
+ if(last)line(last,p,8*scale,'#edf4f9');
+ last=p}}
+ let particles=[];
+ for(let o of paths){
+ if(o.type===2||(electrons&&o.type===0)||(!switchOn&&o.type===-2))continue;
+ for(let f=((phase-o.start)%36+36)%36;f<o.span;f+=36){
+ let p=proj(mix(o.p,o.q,f/o.span));
+ if(visible(p,o.type<0?22:34,o))particles.push(p)}}
+ particles.sort((a,b)=>a[2]-b[2]);
+ for(let p of particles){
+ let [x,y]=p,r=Math.max(2.5,5.65*scale);
+ let grad=ctx.createRadialGradient(x-.34*r,y-.39*r,.03*r,x,y,r);
+ let colors=electrons?['#e3f9ff','#5ab7ff','#146bff','#0733bf','#061969']:['#fff3ed','#ff9991','#ff3035','#cf001d','#750019'];
+ [0,.22,.46,.8,1].forEach((stop,i)=>grad.addColorStop(stop,colors[i]));
+ dot([x+.7*scale,y+1.5*scale],r*1.1,'#0b1e3b4d');dot(p,r,grad)}
+}
+
+function draw(){
+let W=canvas.clientWidth,H=canvas.clientHeight,D=Math.min(2,devicePixelRatio);
+if(!W||!H)return;
+if(canvas.width!==Math.round(W*D)||canvas.height!==Math.round(H*D)){canvas.width=Math.round(W*D);canvas.height=Math.round(H*D)}
+ctx.setTransform(D,0,0,D,0,0);ctx.clearRect(0,0,W,H);
+let angle=yaw*lift,elev=pitch*lift+Math.PI/2*(1-lift);
+let c=Math.cos(angle),s=Math.sin(angle),u=Math.sin(elev),v=Math.cos(elev);
+function rot([x,z,h]){let f=x*s+z*c;h=(h+65)*lift;return [x*c-z*s,f*u-h*v,f*v+h*u]}
+let floor=p=>[p[0],p[1],-65];
+let pts=[-390,345].flatMap(x=>[-245,260].flatMap(z=>[-65,V+35].map(h=>rot([x,z,h])))),range=i=>[Math.min(...pts.map(p=>p[i])),Math.max(...pts.map(p=>p[i]))], [x,X]=range(0),[y,Y]=range(1);
+let scale=Math.max(.02,Math.min((W-56)/(X-x),(H-99)/Math.max(1,Y-y),W/770,H/340))*zoom;
+function proj(p){let [a,b,d]=rot(p);return [W/2+(a-(x+X)/2)*scale,H/2-6+(b-(y+Y)/2)*scale,d]}
+const ground=p=>proj(floor(p));
+if(lift>0){
+ctx.globalAlpha=lift;
+for(let i=4;i>=1;i--){
+ctx.globalAlpha=lift*(1-under*.69)*.036;
+for(let o of paths){
+let shadow=p=>ground([p[0]+(p[2]+65)*.086,p[1]+(p[2]+65)*.115]);
+line(shadow(o.p),shadow(o.q),scale*((o.type<0?17:32)+i*11),'#274462')}}
+ctx.globalAlpha=lift;
+for(let i=-540;i<=540;i+=60)for(let j of [0,1]){
+let g=t=>ground(j?[t,i]:[i,t]);line(g(-540),g(540),1,'#b6c9db52')}
+ctx.setLineDash([4,5]);
+for(let p of nodes)line(proj(p),ground(p),1.3,'#a9beca');
+ctx.setLineDash([]);ctx.globalAlpha=1}
+if(under>0){
+ctx.globalAlpha=under*(1-.52*lift);
+let ink='#19384c',stroke=Math.max(1.6,3.6*scale);
+function trace(a,b,col=ink,w=stroke){line(ground(a),ground(b),w,col)}
+for(let {p,q,type} of paths){
+if(type===2)trace([p[0]+6,-242],[p[0]+6,-118],ink,Math.max(3,5*scale));
+else if(type<0)trace(p,q);
+else if(type===0){
+for(let [xx,len,w] of [[-14,40,4],[14,21,9]])trace([xx,240-len],[xx,240+len],ink,Math.max(2,w*scale))
+}else{
+let dx=p[0]===q[0]?16:0,dz=dx?0:16;
+let corners=[[-1,p],[-1,q],[1,q],[1,p]].map(([a,t])=>[t[0]+a*dx,t[1]+a*dz]);
+ctx.beginPath();corners.forEach((pt,i)=>{let [x,y]=ground(pt);if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y)});ctx.closePath();ctx.fillStyle='#fff1d6';ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=stroke;ctx.stroke();
+}}
+for(let p of nodes)dot(ground(p),Math.max(3,7*scale),ink);
+ctx.globalAlpha=1}
+if(under>0){
+ctx.globalAlpha=under*(1-.4*lift);ctx.font='bold '+Math.max(13,20*scale)+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#19384c';
+for(let [x,str] of [[-42,'＋'],[42,'−']]){let [a,b]=ground([x,211]);ctx.fillText(str,a,b)}
+ctx.globalAlpha=1}
+if(lift>0){
+ctx.globalAlpha=Math.min(1,lift*3);
+if(!switchOn){
+ let target=proj([-315,-35,V]);
+ ctx.setLineDash([3,5]);line(target,proj(terminal),1.5,'#859ab1');ctx.setLineDash([]);
+ dot(target,Math.max(5,9*scale),'#94601e');dot(target,Math.max(3,6.5*scale),'#fff2d6');
+}
+solids(proj,scale,W,H,D);
+ctx.globalAlpha=1}
+let fs=Math.min(20,Math.max(13,scale*18));ctx.font='bold '+fs+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+hit=[...arm,terminal,[-315,-35,V]].map(proj);
+let boxes=[];
+let marker=proj(nodes[2]);dot(marker,Math.max(3,5*scale),'#19384c');
+for(let j=0;j<2;j++){
+ let p=plates[j],col=j?'#155ad1':'#cb2540';
+ let [x,y]=proj([p[0],p[1]-65,p[2]+35]);
+ ctx.fillStyle=col;ctx.font='italic bold '+fs+'px Georgia';ctx.fillText(charge?(j?'−q':'+q'):'0',x+(j?5:-5),y-13);
+ let count=Math.round((lift?10:5)*charge);
+ for(let k=0;k<count;k++){
+ let [a,b]=proj([p[0]+(j?-6:6),p[1]+(k%5-2)*21,p[2]+(k<5?16:-16)]);if(lift){a+=(k<5?-6:6)*scale}
+ if(!lift){a+=j?12:-12}
+ let rad=Math.max(3,Math.min(8,7*scale));dot([a,b],rad,col);
+ line([a-rad*.55,b],[a+rad*.55,b],1.4,'white');
+ if(!j)line([a,b-rad*.55],[a,b+rad*.55],1.4,'white')
+ }}
+ctx.font='bold '+fs+'px system-ui';
+
+for(let [p,str,ox,oy,r] of tags){
+let [a,b]=proj(p),w=ctx.measureText(str).width+16,h=fs+12;
+if(str==='C'&&lift){oy+=charge*37;ox-=15}
+if(!lift&&r&&oy){ox=0;if(str==='C')oy=78}
+if(!lift&&!r){ox=0;oy=-48}
+ox*=fs/15;let xx=Math.max(w/2+3,Math.min(W-w/2-3,a+ox)),yy=b+oy*fs/15;
+for(let off of [0,-2,1,-3,2,3,-4]){
+yy=b+oy*fs/15+off*(h+3);
+if(yy>h/2&&yy<H-h/2&&!boxes.some(([i,j,k])=>Math.abs(i-xx)<(k+w)/2+2&&Math.abs(j-yy)<h+2))break}
+boxes.push([xx,yy,w]);if(lift){let dist=Math.hypot(xx-a,yy-b)||1;line(mix([a,b],[xx,yy],Math.min(.85,scale*(r?19:24)/dist)),[xx,yy],1.3,'#668096')}
+ctx.beginPath();ctx.roundRect(xx-w/2,yy-h/2,w,h,7);ctx.fillStyle='#ffffffef';ctx.shadowColor='#233d5c25';ctx.shadowBlur=7;ctx.shadowOffsetY=2;ctx.fill();ctx.shadowBlur=ctx.shadowOffsetY=0;ctx.shadowColor='transparent';ctx.strokeStyle='#c5d2df';ctx.stroke();ctx.fillStyle='#183551';ctx.fillText(str,xx,yy)}
+}
+let drag=null;
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,yaw,pitch]};
+canvas.onpointermove=e=>{if(drag&&mode!=='diagram'){yaw=drag[2]-(e.clientX-drag[0])*.008;pitch=Math.max(0,Math.min(Math.PI/2,drag[3]+(e.clientY-drag[1])*.007))}};
+canvas.onpointerup=e=>{
+ if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<6){
+ let box=canvas.getBoundingClientRect();
+ for(let i=0;i<=21;i++){
+ let p=i>=20?hit[i-18]:mix(hit[0],hit[1],i/19);
+ if(Math.hypot(e.clientX-box.left-p[0],e.clientY-box.top-p[1])<24){$('power').click();break}
+ }}
+ drag=null};
+canvas.onlostpointercapture=()=>drag=null;
+$('home').onclick=()=>{yaw=.23;pitch=.78;zoom=1};
+$('side').onclick=()=>{yaw=0;pitch=0;zoom=1};
+$('topview').onclick=()=>{yaw=0;pitch=Math.PI/2;zoom=1};
+$('plus').onclick=()=>zoom=Math.min(3,zoom*1.15);
+$('minus').onclick=()=>zoom=Math.max(.5,zoom/1.15);
+for(let id of ['water','both','diagram'])$(id).onclick=()=>{
+mode=id;drag=null;
+for(let key of ['water','both','diagram'])$(key).classList.toggle('on',id===key);
+for(let key of ['side','topview'])$(key).disabled=id==='diagram';
+canvas.style.cursor=id==='diagram'?'default':'grab';
+};
+function running(){return switchOn&&!paused&&elapsed<finish}
+function controls(){
+ $('powerText').textContent=closing?'閉じています…':'スイッチ '+(switchOn?'ON':'OFF');
+ $('power').setAttribute('aria-pressed',String(switchOn));
+ $('pause').textContent=paused?'▶ 再開':'Ⅱ 一時停止';
+ $('pause').disabled=!closing&&(!switchOn||elapsed>=finish);
+ $('state').textContent=closing?(paused?'一時停止中':'接続前'):elapsed>=finish?'充電完了':!switchOn?(elapsed?'電荷を保持':'充電前'):paused?'一時停止中':'充電中';
+}
+$('power').onclick=()=>{closing=!closing&&!switchOn;switchOn=false;travel=0;paused=false;last=0;solve();controls()};
+$('pause').onclick=()=>{paused=!paused;last=0;controls()};
+function setFlow(e){
+electrons=e;
+$('electron').setAttribute('aria-pressed',String(e));
+$('current').setAttribute('aria-pressed',String(!e));
+}
+$('current').onclick=()=>setFlow(false);
+$('electron').onclick=()=>setFlow(true);
+function graphPath(t){
+ let d='M52 243';
+ for(let k=1;k<=Math.ceil(t*20);k++){
+ let v=Math.min(t,k/20);d+=' L'+(52+18*v)+' '+(243-200*ratio(v))}
+ return d}
+function graph(){
+ let x=52+18*elapsed,y=243-200*charge,d=graphPath(elapsed);
+ $('progress').setAttribute('d',d);
+ $('area').setAttribute('d',d+' V243 Z');
+ $('cursor').setAttribute('d','M'+x+' 15V243');
+ $('point').setAttribute('cx',x);$('point').setAttribute('cy',y);
+}
+function advance(t){
+ let prev=charge;elapsed=Math.min(end,Math.max(0,t));solve();
+ phase+=(electrons?-1:1)*216*(charge-prev);
+ graph();controls()
+}
+function seek(t){closing=false;travel=1;switchOn=true;paused=true;advance(t)}
+
+function scrub(e){
+ let pt=new DOMPoint(e.clientX,e.clientY).matrixTransform($('chart').getScreenCTM().inverse());
+ seek((pt.x-52)/18)}
+$('chart').onpointerdown=e=>{$('chart').setPointerCapture(e.pointerId);scrub(e)};
+$('chart').onpointermove=e=>{if($('chart').hasPointerCapture(e.pointerId))scrub(e)};
+// Compare constant-R trials at the same elapsed time and fixed chart scale.
+function updateResistance(){
+ const setting=Number($('resistance').value);
+ finish=2+16*setting/100;
+ tau=finish/6;
+ $('resistance').setAttribute('aria-valuetext',setting===50?'中央':setting<50?'中央より小さい':'中央より大きい');
+ $('curve').setAttribute('d',graphPath(end));
+ solve();graph();controls();
+}
+$('resistance').oninput=updateResistance;
+$('reset').onclick=()=>{closing=switchOn=paused=false;travel=phase=elapsed=0;solve();controls();graph()};
+updateResistance();
+let last=0,previous='';
+function tick(t){
+ let dt=last?Math.min(.2,(t-last)/1000):0;last=t;
+ let slide=(a,b)=>a+Math.sign(b-a)*Math.min(Math.abs(b-a),dt*2.1);
+ lift=slide(lift,mode==='diagram'?0:1);under=slide(under,mode==='water'?0:1);
+ if(closing&&!paused&&dt){
+ travel=Math.min(1,travel+dt/closeDuration);
+ if(travel>=1-1e-9){travel=1;closing=false;switchOn=true;controls()}
+ solve();
+}else if(running()&&dt)advance(Math.min(finish,elapsed+dt+1e-10));
+ let key=[revision,canvas.clientWidth,canvas.clientHeight,devicePixelRatio,yaw,pitch,zoom,lift,under,electrons,!!drag,paused].join();
+ if(key!==previous){draw();previous=key}
+ requestAnimationFrame(tick)}
+document.addEventListener('visibilitychange',()=>last=0);
+requestAnimationFrame(tick);
+</script></html>
